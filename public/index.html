@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Uploader</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      text-align: center;
+      color: #fff;
+    }
+    .drop-zone {
+      border: 2px dashed #333;
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #111;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: #555;
+      background: #1a1a1a;
+    }
+    .drop-zone p {
+      font-size: 14px;
+      color: #666;
+      margin-top: 8px;
+    }
+    .drop-zone .icon {
+      font-size: 32px;
+      color: #444;
+    }
+    .file-input { display: none; }
+    .paste-hint {
+      text-align: center;
+      font-size: 12px;
+      color: #555;
+      margin-top: 12px;
+    }
+    .paste-hint kbd {
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-family: inherit;
+    }
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      word-break: break-all;
+      background: #111;
+      border: 1px solid #222;
+    }
+    .status.success { display: block; border-color: #2d5a2d; color: #8bc78b; }
+    .status.error { display: block; border-color: #5a2d2d; color: #c78b8b; }
+    .status.loading { display: block; color: #666; }
+    .status .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #555;
+      margin-bottom: 4px;
+    }
+    .status .path {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 12px;
+      user-select: all;
+    }
+    .status .copy-btn {
+      margin-top: 8px;
+      background: #222;
+      border: 1px solid #333;
+      color: #aaa;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .status .copy-btn:hover { background: #333; color: #fff; }
+    .section-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #555;
+      margin-top: 32px;
+      margin-bottom: 12px;
+    }
+    .image-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .image-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px;
+      border-radius: 8px;
+      background: #111;
+      border: 1px solid #1a1a1a;
+      transition: border-color 0.2s;
+    }
+    .image-item:hover {
+      border-color: #333;
+    }
+    .image-preview {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #1a1a1a;
+      flex-shrink: 0;
+      transform: rotate(-4deg);
+      box-shadow: 0 0 12px 2px rgba(120, 180, 255, 0.15), 0 0 4px 1px rgba(120, 180, 255, 0.1);
+    }
+    .image-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .image-name {
+      font-size: 13px;
+      color: #ccc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .image-meta {
+      font-size: 11px;
+      color: #555;
+      margin-top: 2px;
+    }
+    .image-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-icon svg { width: 14px; height: 14px; }
+    .btn-icon:hover { background: #222; color: #fff; }
+    .btn-icon.delete:hover { background: #3a1a1a; border-color: #5a2d2d; color: #c78b8b; }
+    .empty-state {
+      text-align: center;
+      padding: 32px;
+      color: #444;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Image Upload</h1>
+    <div class="drop-zone" id="dropZone">
+      <div class="icon">+</div>
+      <p>Drop image or click to select</p>
+    </div>
+    <input type="file" class="file-input" id="fileInput" accept="image/*">
+    <div class="paste-hint">or press <kbd>Ctrl</kbd>+<kbd>V</kbd> to paste from clipboard</div>
+    <div class="status" id="status"></div>
+
+    <div class="section-title">Recent images</div>
+    <div class="image-list" id="imageList"></div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const status = document.getElementById('status');
+    const imageList = document.getElementById('imageList');
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    function timeAgo(date) {
+      const s = Math.floor((Date.now() - new Date(date)) / 1000);
+      if (s < 60) return 'just now';
+      if (s < 3600) return Math.floor(s / 60) + 'm ago';
+      if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+      return Math.floor(s / 86400) + 'd ago';
+    }
+
+    async function loadImages() {
+      try {
+        const res = await fetch('/api/images');
+        const files = await res.json();
+        if (!files.length) {
+          imageList.innerHTML = '<div class="empty-state">No images yet</div>';
+          return;
+        }
+        imageList.innerHTML = files.map(f => `
+          <div class="image-item" data-filename="${f.filename}">
+            <img class="image-preview" src="/images/${encodeURIComponent(f.filename)}" alt="" loading="lazy">
+            <div class="image-info">
+              <div class="image-name">${f.filename}</div>
+              <div class="image-meta">${formatSize(f.size)} · ${timeAgo(f.modified)}</div>
+            </div>
+            <div class="image-actions">
+              <button class="btn-icon" onclick="copyImage('${f.filename}')" title="Copy image">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              </button>
+              <button class="btn-icon" onclick="copyPath('/home/home/peer-programming/saved-images/${f.filename}')" title="Copy path">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22a2 2 0 0 1-2-2"/><path d="M14 2a2 2 0 0 1 2 2"/><path d="M16 22h-2"/><path d="M2 10V8"/><path d="M2 4a2 2 0 0 1 2-2"/><path d="M20 8a2 2 0 0 1 2 2"/><path d="M22 14v2"/><path d="M22 20a2 2 0 0 1-2 2"/><path d="M4 16a2 2 0 0 1-2-2"/><path d="M8 10a2 2 0 0 1 2-2h5a1 1 0 0 1 1 1v5a2 2 0 0 1-2 2H9a1 1 0 0 1-1-1z"/><path d="M8 2h2"/></svg>
+              </button>
+              <button class="btn-icon delete" onclick="deleteImage('${f.filename}')" title="Delete">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch {
+        imageList.innerHTML = '<div class="empty-state">Failed to load images</div>';
+      }
+    }
+
+    async function deleteImage(filename) {
+      try {
+        const res = await fetch(`/api/images/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+        if (res.ok) loadImages();
+      } catch {}
+    }
+
+    function copyPath(p) {
+      navigator.clipboard.writeText(p);
+    }
+
+    async function copyImage(filename) {
+      try {
+        const res = await fetch(`/images/${encodeURIComponent(filename)}`);
+        const blob = await res.blob();
+        await navigator.clipboard.write([
+          new ClipboardItem({ [blob.type]: blob })
+        ]);
+      } catch {}
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) uploadFile(file);
+    });
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) uploadFile(file);
+      fileInput.value = '';
+    });
+    document.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            const ext = file.type.split('/')[1] || 'png';
+            uploadFile(new File([file], `clipboard.${ext}`, { type: file.type }));
+          }
+          return;
+        }
+      }
+    });
+
+    async function uploadFile(file) {
+      status.className = 'status loading';
+      status.innerHTML = 'Uploading...';
+      const form = new FormData();
+      form.append('image', file);
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          status.className = 'status error';
+          status.innerHTML = `<div class="label">Error</div>${data.error}`;
+          return;
+        }
+        status.className = 'status success';
+        status.innerHTML = `
+          <div class="label">Saved to</div>
+          <div class="path">${data.path}</div>
+          <button class="copy-btn" onclick="copyPath('${data.path}')">Copy path</button>
+        `;
+        loadImages();
+      } catch (err) {
+        status.className = 'status error';
+        status.innerHTML = `<div class="label">Error</div>${err.message}`;
+      }
+    }
+
+    loadImages();
+  </script>
+</body>
+</html>
